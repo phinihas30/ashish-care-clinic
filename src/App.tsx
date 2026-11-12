@@ -22,15 +22,14 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { createAppointment, getAppointments } from './api';
 import { doctors, faqs, services, specializations, timeSlots } from './data/mockData';
-import type { Appointment, Doctor, NewAppointment } from './types';
+import type { Doctor } from './types';
 
-const clinicContactNumber = (import.meta.env.VITE_WHATSAPP_NUMBER ?? '').replace(/\D/g, '');
+const clinicContactNumber = (import.meta.env.VITE_WHATSAPP_NUMBER || '919353014895').replace(/\D/g, '');
 const whatsappNumber = clinicContactNumber.startsWith('91') ? clinicContactNumber : `91${clinicContactNumber}`;
 const clinicPhoneLabel = clinicContactNumber
   ? `+91 ${clinicContactNumber.slice(-10, -5)} ${clinicContactNumber.slice(-5)}`
@@ -42,75 +41,22 @@ const whatsappBookingUrl = (message: string) =>
   clinicContactNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}` : undefined;
 const appointmentSchema = z.object({
   fullName: z.string().min(2, 'Please enter your full name'),
-  age: z.string().min(1, 'Age or date of birth is required'),
-  gender: z.string().min(1, 'Gender is required'),
   mobile: z.string().min(10, 'Enter a valid mobile number'),
-  email: z.string().optional().or(z.literal('')),
   city: z.string().min(2, 'City is required'),
 });
 
 type BookingFormValues = z.infer<typeof appointmentSchema>;
 
-type BookingPageProps = {
-  onCreateAppointment: (appointment: NewAppointment) => Promise<Appointment>;
-};
-
 function App() {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
-  const [apiError, setApiError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-    getAppointments()
-      .then((latestAppointments) => {
-        if (isMounted) {
-          setAppointments(latestAppointments);
-          setApiError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (isMounted) {
-          setApiError(error instanceof Error ? error.message : 'Could not load appointments.');
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoadingAppointments(false);
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const handleCreateAppointment = async (appointment: NewAppointment) => {
-    try {
-      const created = await createAppointment(appointment);
-      setAppointments((current) => [created, ...current]);
-      setApiError(null);
-      return created;
-    } catch (error) {
-      setApiError(error instanceof Error ? error.message : 'Could not save this appointment.');
-      throw error;
-    }
-  };
-
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-slate-50 text-slate-800">
         <Header />
-        {apiError && (
-          <div role="alert" className="mx-auto mt-4 max-w-7xl rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {apiError}
-          </div>
-        )}
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/doctors" element={<FindDoctorsPage />} />
           <Route path="/doctors/:doctorId" element={<DoctorProfilePage />} />
-          <Route path="/book/:doctorId?" element={<BookingPage onCreateAppointment={handleCreateAppointment} />} />
-          <Route path="/confirmation/:bookingId" element={<ConfirmationPage appointments={appointments} isLoading={isLoadingAppointments} />} />
+          <Route path="/book/:doctorId?" element={<BookingPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <Footer />
@@ -687,7 +633,7 @@ function DoctorProfilePage() {
   );
 }
 
-function BookingPage({ onCreateAppointment }: BookingPageProps) {
+function BookingPage() {
   const { doctorId } = useParams();
   const navigate = useNavigate();
   const selectedDoctor = doctors.find((doctor) => doctor.id === doctorId) ?? doctors[0];
@@ -700,8 +646,6 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
   });
   const [selectedTime, setSelectedTime] = useState('09:00 AM');
   const [consent, setConsent] = useState({ privacy: false, terms: false, emergency: false });
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const preferredDates = useMemo(() => {
     const today = new Date();
     return [1, 2, 3].map((offset) => {
@@ -715,10 +659,7 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
     resolver: zodResolver(appointmentSchema),
     defaultValues: {
       fullName: '',
-      age: '',
-      gender: '',
       mobile: '',
-      email: '',
       city: '',
     },
   });
@@ -727,32 +668,6 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
 
   const nextStep = () => setCurrentStep((value) => Math.min(value + 1, steps.length - 1));
   const previousStep = () => setCurrentStep((value) => Math.max(value - 1, 0));
-
-  const handleSubmitBooking = async (values: BookingFormValues) => {
-    if (!consent.privacy || !consent.terms || !consent.emergency) {
-      return;
-    }
-
-    setSaveError(null);
-    setIsSaving(true);
-    try {
-      const appointment = await onCreateAppointment({
-        doctorId: selectedDoctor.id,
-        consultationType: selectedType,
-        date: selectedDate,
-        time: selectedTime,
-        patientName: values.fullName,
-        phone: values.mobile,
-        email: values.email || '',
-        city: values.city,
-      });
-      navigate(`/confirmation/${appointment.id}`);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Could not save your request.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const renderStep = () => {
     if (currentStep === 0) {
@@ -911,28 +826,8 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Age / DOB</label>
-              <input {...form.register('age')} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-400" placeholder="29" />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Gender</label>
-              <select {...form.register('gender')} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-400">
-                <option value="">Select</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-
-            <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">Mobile number</label>
               <input {...form.register('mobile')} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-400" placeholder="9876543210" />
-            </div>
-
-            <div>
-              <label className="mb-2 block text-sm font-medium text-slate-700">Email address</label>
-              <input {...form.register('email')} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-cyan-400" placeholder="name@example.com" />
             </div>
 
             <div className="md:col-span-2">
@@ -966,7 +861,7 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
 
           <div className="space-y-4 rounded-3xl bg-slate-50 p-5 ring-1 ring-slate-200">
             {[
-              { key: 'privacy', label: 'I understand this local demo saves my appointment request on this computer only.', value: consent.privacy },
+              { key: 'privacy', label: 'I agree to review and send my name, phone number, city, preferred date, and time to the clinic through WhatsApp.', value: consent.privacy },
               { key: 'terms', label: 'I understand my preferred date and time are only a request until the clinic confirms them on WhatsApp.', value: consent.terms },
               { key: 'emergency', label: 'I understand this booking form is not emergency care; I will contact local emergency services if needed.', value: consent.emergency },
             ].map((item) => (
@@ -1004,6 +899,10 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
         day: 'numeric',
         year: 'numeric',
       });
+      const values = form.getValues();
+      const whatsappUrl = whatsappBookingUrl(
+        `Hello, I would like to request an in-person appointment with ${selectedDoctor.name} at Ashish Care.\nPatient: ${values.fullName}\nPhone: ${values.mobile}\nCity: ${values.city}\nPreferred date: ${preferredDate}\nPreferred time: ${selectedTime}\nConsultation fee: ${selectedDoctor.fee === null ? 'Please confirm with clinic' : `₹${selectedDoctor.fee}`}\n\nI have paid using the clinic QR and will attach the payment screenshot before sending this message. Please verify the payment in the clinic account and confirm my appointment in this WhatsApp chat. I understand the requested date and time are not confirmed until the clinic replies.`,
+      );
 
       return (
         <div>
@@ -1031,24 +930,33 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
               <div className="flex items-center justify-between"><span>Consultation type</span><span className="font-semibold text-slate-900">{selectedType}</span></div>
               <div className="flex items-center justify-between"><span>Preferred date</span><span className="font-semibold text-slate-900">{preferredDate}</span></div>
               <div className="flex items-center justify-between"><span>Selected time</span><span className="font-semibold text-slate-900">{selectedTime}</span></div>
-              <div className="flex items-center justify-between"><span>Patient</span><span className="font-semibold text-slate-900">{form.getValues('fullName') || 'Patient'}</span></div>
+              <div className="flex items-center justify-between"><span>Patient</span><span className="font-semibold text-slate-900">{values.fullName || 'Patient'}</span></div>
             </div>
 
-            <div className="mt-6 rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
-              After saving your request, scan the clinic QR on the next page. Then open WhatsApp, attach your payment screenshot, and send it to the clinic. The clinic will verify the payment and confirm your appointment in WhatsApp; the website does not track payment status.
+            <div className="mt-6 grid gap-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:grid-cols-[auto_1fr] sm:items-center">
+              <div className="h-56 w-56 overflow-hidden rounded-xl bg-black">
+                <img
+                  src="/images/clinic-payment-qr.jpeg"
+                  alt="Clinic payment QR code; verify the recipient and amount in your payment app"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="text-sm leading-6 text-amber-950">
+                <p className="font-bold">Pay {selectedDoctor.fee === null ? 'the amount confirmed by the clinic' : `₹${selectedDoctor.fee}`} using your payment app</p>
+                <p className="mt-2">Before authorizing, verify that the recipient and amount shown in your payment app match the clinic’s instructions. Do not proceed if they do not match.</p>
+                <p className="mt-2">After paying, open WhatsApp below, attach your payment screenshot in the chat, and press Send. The screenshot is not uploaded to this website.</p>
+              </div>
             </div>
-
-            {saveError && <p role="alert" className="mt-4 text-sm font-medium text-red-700">{saveError}</p>}
 
             <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={form.handleSubmit(handleSubmitBooking)}
-                disabled={isSaving}
-                className="inline-flex items-center gap-2 rounded-full bg-cyan-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-cyan-500 disabled:cursor-wait disabled:opacity-60"
-              >
-                {isSaving ? 'Saving request…' : 'Save request & continue'} <ArrowRight className="h-4 w-4" />
-              </button>
+              {whatsappUrl ? (
+                <a href={whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-400">
+                  <MessageSquareText className="h-4 w-4" />
+                  Open WhatsApp to send request & screenshot
+                </a>
+              ) : (
+                <p className="text-sm text-slate-500">WhatsApp booking needs the clinic number in the local configuration. See the README.</p>
+              )}
             </div>
           </div>
         </div>
@@ -1085,116 +993,13 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
 
       <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm lg:p-8">{renderStep()}</div>
 
-      {currentStep > 0 && currentStep < 6 && (
+      {currentStep > 0 && (
         <div className="mt-6 flex justify-between">
           <button type="button" onClick={previousStep} className="rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Back
           </button>
         </div>
       )}
-    </main>
-  );
-}
-
-function ConfirmationPage({
-  appointments,
-  isLoading,
-}: {
-  appointments: Appointment[];
-  isLoading: boolean;
-}) {
-  const { bookingId } = useParams();
-  const appointment = appointments.find((item) => item.id === bookingId);
-  const whatsappUrl = appointment
-    ? whatsappBookingUrl(
-        `Hello, I would like to request an in-person appointment at Ashish Care.\nPatient: ${appointment.patientName}\nPhone: ${appointment.phone}\nCity: ${appointment.city}\nPreferred date: ${new Date(`${appointment.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}\nPreferred time: ${appointment.time}\nConsultation fee: ₹${appointment.amount}\n\nI have paid using the clinic QR and am attaching the payment screenshot here. Please verify the payment in the clinic account and confirm my appointment in this WhatsApp chat. I understand the requested date and time are not confirmed until the clinic replies.`,
-      )
-    : undefined;
-
-  if (!appointment) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6 lg:px-8">
-        <h1 className="text-3xl font-black text-slate-900">{isLoading ? 'Loading appointment…' : 'Booking not found'}</h1>
-        <Link to="/doctors" className="mt-6 inline-flex items-center gap-2 rounded-full bg-cyan-600 px-5 py-3 text-sm font-semibold text-white">
-          Browse doctors <ArrowRight className="h-4 w-4" />
-        </Link>
-      </main>
-    );
-  }
-
-  return (
-    <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-[28px] border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-blue-50 shadow-sm">
-        <div className="p-8 lg:p-10">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700">
-            <CheckCircle2 className="h-4 w-4" />
-            Request saved on this computer
-          </div>
-
-          <h1 className="text-4xl font-black text-slate-900">Thank you, {appointment.patientName}.</h1>
-          <p className="mt-3 text-lg text-slate-600">
-            Your appointment request is saved on this computer. Pay using the QR below, then send the screenshot to the clinic through WhatsApp. The clinic will confirm directly in WhatsApp; no payment or confirmation status is shown on this website.
-          </p>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <p className="text-sm text-slate-500">Booking ID</p>
-              <p className="mt-2 text-2xl font-black text-slate-900">{appointment.id}</p>
-            </div>
-            <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <p className="text-sm text-slate-500">Consultation type</p>
-              <p className="mt-2 text-2xl font-black text-slate-900">{appointment.consultationType}</p>
-            </div>
-            <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <p className="text-sm text-slate-500">Consultation date</p>
-              <p className="mt-2 text-xl font-bold text-slate-900">{new Date(appointment.date).toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</p>
-            </div>
-            <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <p className="text-sm text-slate-500">Consultation time</p>
-              <p className="mt-2 text-xl font-bold text-slate-900">{appointment.time}</p>
-            </div>
-          </div>
-
-          <div className="mt-8 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <p className="text-sm text-slate-500">Doctor</p>
-            <p className="mt-2 text-2xl font-black text-slate-900">{appointment.doctorName}</p>
-            <div className="mt-6 grid gap-3 text-sm text-slate-600 md:grid-cols-2">
-              <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-cyan-700" /> {new Date(appointment.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-              <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-cyan-700" /> {appointment.time}</div>
-              <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-cyan-700" /> {clinicAddress}</div>
-              <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-cyan-700" /> Fee: ₹{appointment.amount}</div>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
-            <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
-              <div className="h-56 w-56 overflow-hidden rounded-xl bg-black">
-                <img
-                  src="/images/clinic-payment-qr.jpeg"
-                  alt="Clinic payment QR code; verify the recipient and amount in your payment app"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div>
-                <p className="font-bold">Pay ₹{appointment.amount} using your payment app</p>
-                <p>Before authorizing, verify that the recipient and amount shown in your payment app are correct. Do not proceed if they do not match the clinic’s instructions.</p>
-                <p className="mt-2">After paying, open WhatsApp below, attach your payment screenshot in the chat, and press Send. The screenshot is not uploaded to this website.</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 flex flex-wrap gap-4">
-            {whatsappUrl && (
-              <a href={whatsappUrl} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-500 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-400">
-                Send request & screenshot on WhatsApp
-              </a>
-            )}
-            <Link to="/doctors" className="rounded-full bg-cyan-600 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-500">
-              View Dr. Sujatha
-            </Link>
-          </div>
-        </div>
-      </div>
     </main>
   );
 }

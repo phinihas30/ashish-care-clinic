@@ -11,8 +11,7 @@ A local family clinic site for in-person general physician consultations with Dr
 - WhatsApp click-to-chat request with a prefilled message
 - ₹200 consultation fee with the clinic's supplied payment QR
 - Supplied Dr. Sujatha portrait
-- Local Node.js API with appointment requests persisted on disk
-- Manual payment screenshot sharing and clinic confirmation through WhatsApp
+- No website account, API, payment upload, or payment status tracking
 
 ## Run locally
 
@@ -21,26 +20,26 @@ npm install
 npm run dev
 ```
 
-Then open http://127.0.0.1:4173 in your browser. This starts the Vite website and the API server together. The API health check is at http://127.0.0.1:4174/api/health.
+Then open http://127.0.0.1:4173 in your browser.
 
 ## Local appointment workflow
 
-1. Submit the appointment request. The API saves the request on this computer in `server-data/appointments.json`.
+1. Complete the appointment form and review the preferred date, time, and patient details.
 2. Scan the supplied payment QR. Before paying, verify the recipient and ₹200 amount in your payment app; do not proceed if they do not match the clinic's instructions.
-3. Open WhatsApp from the request page, attach the payment screenshot in the chat, and press Send. The website does not accept or store the screenshot or show payment status.
+3. Select **Open WhatsApp to send request & screenshot**. Review the prefilled details, attach the payment screenshot manually, and press Send.
 4. The clinic checks its bank/UPI account and confirms the appointment directly in WhatsApp. The selected date and time are requests until the clinic replies.
 
-The website does not process or verify payments. Both local servers bind to `127.0.0.1`; do not expose them to the internet or use them with real patient information.
+The website does not save appointment details, receive screenshots, process payments, or display payment/confirmation status. The WhatsApp message is sent only after the patient reviews and sends it. Do not send symptoms or medical records through WhatsApp.
 
 ## Enable WhatsApp booking
 
-The supplied clinic contact is configured as `+91 93530 14895` in `.env.local`. WhatsApp opens a prefilled appointment request; the patient must review and send it, and the clinic must confirm the appointment time. The consultation fee is ₹200. The message does not include medical information.
+The clinic WhatsApp number defaults to `+91 93530 14895`. WhatsApp opens a prefilled appointment request; the patient must review it, attach the payment screenshot, and send it. The clinic confirms the appointment time there. The message does not include medical information.
 
-For another environment, copy `.env.example` to `.env.local` and set `VITE_WHATSAPP_NUMBER` to the clinic's full international number in digits only (country code included, without `+`, spaces, or punctuation). Restart Vite after changing the value.
+To change the number, set `VITE_WHATSAPP_NUMBER` to the clinic's full international number in digits only (country code included, without `+`, spaces, or punctuation).
 
 ## Payment and production limitations
 
-Payment and appointment confirmation happen outside the website through the clinic's payment app and WhatsApp. Before a public launch, deploy a secured API, production database, HTTPS, patient-data protections, and live appointment availability. Medical registration details should be confirmed with the clinic.
+Payment and appointment confirmation happen outside the website through the clinic's payment app and WhatsApp. The QR recipient and amount must be verified by the clinic before use. Medical registration details should be confirmed with the clinic.
 
 ## Production build
 
@@ -48,15 +47,13 @@ Payment and appointment confirmation happen outside the website through the clin
 npm run build
 ```
 
-To preview the production build locally with the appointment API, run:
+To preview the production build locally, run:
 
 ```bash
 npm run preview
 ```
 
-This starts both local servers. A static-only website host cannot handle `/api` requests; a public deployment needs a separately hosted API and a proxy from `/api` to that API.
-
-## Backend tests
+The booking flow is static and does not require an appointment API. The optional local API tests can be run with:
 
 ```bash
 npm test

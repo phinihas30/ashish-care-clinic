@@ -17,26 +17,6 @@ export type Doctor = {
   location: string;
 };
 
-export type Appointment = {
-  id: string;
-  doctorId: string;
-  doctorName: string;
-  consultationType: 'In-person consultation';
-  date: string;
-  time: string;
-  patientName: string;
-  phone: string;
-  email: string;
-  city: string;
-  amount: number;
-  createdAt: string;
-};
-
-export type NewAppointment = Pick<
-  Appointment,
-  'doctorId' | 'consultationType' | 'date' | 'time' | 'patientName' | 'phone' | 'email' | 'city'
->;
-
 export type ServiceItem = {
   title: string;
   description: string;
