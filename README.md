@@ -50,6 +50,14 @@ Payment screenshot approval is a local, manual review workflow—not payment-pro
 npm run build
 ```
 
+To preview the production build locally with the appointment API, run:
+
+```bash
+npm run preview
+```
+
+This starts both local servers. A static-only website host cannot handle `/api` requests; a public deployment needs a separately hosted API and a proxy from `/api` to that API.
+
 ## Backend tests
 
 ```bash

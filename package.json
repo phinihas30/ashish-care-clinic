@@ -8,7 +8,7 @@
     "dev:api": "node server/index.js",
     "build": "tsc && vite build",
     "test": "node --test server/app.test.js",
-    "preview": "vite preview"
+    "preview": "concurrently -k -n api,web -c blue,green \"node server/index.js\" \"vite preview --host 127.0.0.1 --port 4173 --strictPort\""
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",

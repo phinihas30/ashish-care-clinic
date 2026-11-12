@@ -9,9 +9,26 @@ async function request<T extends object>(path: string, init?: RequestInit): Prom
     ...init,
     headers,
   });
-  const result = await response.json() as T | { error?: string };
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+  if (!contentType.includes('application/json') && !contentType.includes('+json')) {
+    const reason = response.status === 404
+      ? 'The appointment API endpoint was not found'
+      : 'The appointment API returned a non-JSON response';
+    throw new Error(`${reason} (HTTP ${response.status}). Make sure the API server is running and connected to this website.`);
+  }
+
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('The appointment API returned invalid JSON. Please try again or contact the clinic.');
+  }
+
   if (!response.ok) {
-    throw new Error('error' in result && result.error ? result.error : 'The local appointment server returned an error.');
+    const apiError = result !== null && typeof result === 'object' && 'error' in result && typeof result.error === 'string'
+      ? result.error
+      : null;
+    throw new Error(apiError ?? 'The appointment server returned an error.');
   }
   return result as T;
 }
