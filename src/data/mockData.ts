@@ -18,7 +18,7 @@ export const services: ServiceItem[] = [
   },
   {
     title: 'Appointment requests',
-    description: 'Save a preferred appointment request in the local backend while waiting for the clinic to respond.',
+    description: 'Send your preferred appointment time to the clinic and wait for confirmation on WhatsApp.',
     icon: 'calendar',
   },
 ];
@@ -63,7 +63,7 @@ export const faqs = [
   {
     question: 'How do I confirm an appointment?',
     answer:
-      'Send an appointment request through WhatsApp or the booking form. The clinic must confirm the time; the consultation fee is ₹200. The clinic address is listed on this page.',
+      'Submit the booking form, pay using the clinic QR, then send the payment screenshot to the clinic through WhatsApp. The clinic will check the payment and confirm your appointment in WhatsApp.',
   },
   {
     question: 'How much is a consultation?',

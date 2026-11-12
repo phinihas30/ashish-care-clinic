@@ -28,15 +28,8 @@ export type Appointment = {
   phone: string;
   email: string;
   city: string;
-  status: 'Awaiting payment' | 'Awaiting payment verification' | 'Awaiting doctor confirmation' | 'Confirmed';
-  paymentStatus: 'Pending' | 'Proof submitted' | 'Rejected' | 'Proof approved';
   amount: number;
   createdAt: string;
-  confirmedAt?: string;
-  paymentProofMimeType: string | null;
-  paymentProofUploadedAt: string | null;
-  paymentProofApprovedAt?: string;
-  paymentReviewNote?: string;
 };
 
 export type NewAppointment = Pick<

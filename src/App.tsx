@@ -24,9 +24,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
-import { approvePaymentProof, confirmAppointment, createAppointment, getAppointments, rejectPayment, uploadPaymentProof } from './api';
+import { createAppointment, getAppointments } from './api';
 import { doctors, faqs, services, specializations, timeSlots } from './data/mockData';
 import type { Appointment, Doctor, NewAppointment } from './types';
 
@@ -62,29 +62,25 @@ function App() {
 
   useEffect(() => {
     let isMounted = true;
-    const refresh = async (initialLoad = false) => {
-      try {
-        const latestAppointments = await getAppointments();
+    getAppointments()
+      .then((latestAppointments) => {
         if (isMounted) {
           setAppointments(latestAppointments);
           setApiError(null);
         }
-      } catch (error) {
+      })
+      .catch((error: unknown) => {
         if (isMounted) {
           setApiError(error instanceof Error ? error.message : 'Could not load appointments.');
         }
-      } finally {
-        if (initialLoad && isMounted) {
+      })
+      .finally(() => {
+        if (isMounted) {
           setIsLoadingAppointments(false);
         }
-      }
-    };
-
-    void refresh(true);
-    const intervalId = window.setInterval(() => void refresh(), 5000);
+      });
     return () => {
       isMounted = false;
-      window.clearInterval(intervalId);
     };
   }, []);
 
@@ -96,34 +92,6 @@ function App() {
       return created;
     } catch (error) {
       setApiError(error instanceof Error ? error.message : 'Could not save this appointment.');
-      throw error;
-    }
-  };
-
-  const handleAppointmentAction = async (id: string, action: 'approve-proof' | 'reject-payment' | 'confirm') => {
-    try {
-      const updated = action === 'approve-proof'
-        ? await approvePaymentProof(id)
-        : action === 'reject-payment'
-          ? await rejectPayment(id)
-          : await confirmAppointment(id);
-      setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setApiError(null);
-      return updated;
-    } catch (error) {
-      setApiError(error instanceof Error ? error.message : 'Could not update this appointment.');
-      throw error;
-    }
-  };
-
-  const handlePaymentProofUpload = async (id: string, file: File) => {
-    try {
-      const updated = await uploadPaymentProof(id, file);
-      setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setApiError(null);
-      return updated;
-    } catch (error) {
-      setApiError(error instanceof Error ? error.message : 'Could not upload the payment screenshot.');
       throw error;
     }
   };
@@ -142,8 +110,8 @@ function App() {
           <Route path="/doctors" element={<FindDoctorsPage />} />
           <Route path="/doctors/:doctorId" element={<DoctorProfilePage />} />
           <Route path="/book/:doctorId?" element={<BookingPage onCreateAppointment={handleCreateAppointment} />} />
-          <Route path="/dashboard" element={<DashboardPage appointments={appointments} isLoading={isLoadingAppointments} onConfirmAppointment={(id) => handleAppointmentAction(id, 'confirm')} onApprovePaymentProof={(id) => handleAppointmentAction(id, 'approve-proof')} onRejectPayment={(id) => handleAppointmentAction(id, 'reject-payment')} />} />
-          <Route path="/confirmation/:bookingId" element={<ConfirmationPage appointments={appointments} isLoading={isLoadingAppointments} onUploadPaymentProof={handlePaymentProofUpload} />} />
+          <Route path="/confirmation/:bookingId" element={<ConfirmationPage appointments={appointments} isLoading={isLoadingAppointments} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <Footer />
       </div>
@@ -190,9 +158,6 @@ function Header() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link to="/dashboard" className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50">
-            Doctor Dashboard
-          </Link>
           <Link to="/book" className="rounded-full bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-500">
             Book Consultation
           </Link>
@@ -216,9 +181,6 @@ function Header() {
                 {item.label}
               </NavLink>
             ))}
-            <Link to="/dashboard" className="mt-2 rounded-full border border-slate-200 px-4 py-2 text-center text-sm font-semibold text-slate-700" onClick={() => setIsMenuOpen(false)}>
-              Doctor Dashboard
-            </Link>
             <Link to="/book" className="rounded-full bg-cyan-600 px-4 py-2.5 text-center text-sm font-semibold text-white" onClick={() => setIsMenuOpen(false)}>
               Book Consultation
             </Link>
@@ -1004,8 +966,8 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
 
           <div className="space-y-4 rounded-3xl bg-slate-50 p-5 ring-1 ring-slate-200">
             {[
-              { key: 'privacy', label: 'I understand this local demo saves my appointment details and any payment screenshot on this computer only.', value: consent.privacy },
-              { key: 'terms', label: 'I understand my appointment is only confirmed after the clinic contacts me.', value: consent.terms },
+              { key: 'privacy', label: 'I understand this local demo saves my appointment request on this computer only.', value: consent.privacy },
+              { key: 'terms', label: 'I understand my preferred date and time are only a request until the clinic confirms them on WhatsApp.', value: consent.terms },
               { key: 'emergency', label: 'I understand this booking form is not emergency care; I will contact local emergency services if needed.', value: consent.emergency },
             ].map((item) => (
               <label key={item.key} className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -1042,9 +1004,6 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
         day: 'numeric',
         year: 'numeric',
       });
-      const whatsappUrl = whatsappBookingUrl(
-        `Hello, I would like to request an in-person appointment with Dr. Sujatha at Ashish Care on ${preferredDate} at ${selectedTime}. Please confirm whether this time is available.`,
-      );
 
       return (
         <div>
@@ -1075,38 +1034,13 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
               <div className="flex items-center justify-between"><span>Patient</span><span className="font-semibold text-slate-900">{form.getValues('fullName') || 'Patient'}</span></div>
             </div>
 
-            <div className="mt-6 grid gap-5 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:grid-cols-[auto_1fr] sm:items-center">
-              <div className="h-64 w-64 overflow-hidden rounded-xl bg-black shadow-sm sm:h-72 sm:w-72">
-                <img
-                  src="/images/ashish-care-phonepe-qr.jpeg"
-                  alt="PhonePe payment QR; verify the recipient name before paying"
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.15em] text-cyan-700">PhonePe payment QR</p>
-                <p className="mt-2 text-2xl font-black text-slate-900">{selectedDoctor.fee === null ? 'Confirm with clinic' : `₹${selectedDoctor.fee}`}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  The QR displays recipient name “Phiniyas H”. Before authorizing payment, verify in PhonePe that this is the clinic’s intended recipient and that the amount is ₹200. After paying, save the receipt screenshot and upload it on the next page.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900">
-              The clinic must verify the payment in its account. A screenshot by itself does not prove that the payment settled.
+            <div className="mt-6 rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm leading-6 text-cyan-950">
+              After saving your request, scan the clinic QR on the next page. Then open WhatsApp, attach your payment screenshot, and send it to the clinic. The clinic will verify the payment and confirm your appointment in WhatsApp; the website does not track payment status.
             </div>
 
             {saveError && <p role="alert" className="mt-4 text-sm font-medium text-red-700">{saveError}</p>}
 
             <div className="mt-6 flex flex-wrap justify-end gap-3">
-              {whatsappUrl ? (
-                <a href={whatsappUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-400">
-                  <MessageSquareText className="h-4 w-4" />
-                  Request via WhatsApp
-                </a>
-              ) : (
-                <p className="self-center text-sm text-slate-500">Add the clinic number to local configuration to enable WhatsApp.</p>
-              )}
               <button
                 type="button"
                 onClick={form.handleSubmit(handleSubmitBooking)}
@@ -1165,38 +1099,17 @@ function BookingPage({ onCreateAppointment }: BookingPageProps) {
 function ConfirmationPage({
   appointments,
   isLoading,
-  onUploadPaymentProof,
 }: {
   appointments: Appointment[];
   isLoading: boolean;
-  onUploadPaymentProof: (id: string, file: File) => Promise<Appointment>;
 }) {
   const { bookingId } = useParams();
   const appointment = appointments.find((item) => item.id === bookingId);
-  const [selectedProof, setSelectedProof] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const whatsappUrl = appointment
     ? whatsappBookingUrl(
-        `Hello, I submitted a request for an in-person appointment with Dr. Sujatha at Ashish Care on ${new Date(`${appointment.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} at ${appointment.time}. Please confirm availability.`,
+        `Hello, I would like to request an in-person appointment at Ashish Care.\nPatient: ${appointment.patientName}\nPhone: ${appointment.phone}\nCity: ${appointment.city}\nPreferred date: ${new Date(`${appointment.date}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}\nPreferred time: ${appointment.time}\nConsultation fee: ₹${appointment.amount}\n\nI have paid using the clinic QR and am attaching the payment screenshot here. Please verify the payment in the clinic account and confirm my appointment in this WhatsApp chat. I understand the requested date and time are not confirmed until the clinic replies.`,
       )
     : undefined;
-
-  const handleUploadPaymentProof = async () => {
-    if (!appointment || !selectedProof) {
-      return;
-    }
-    setUploadError(null);
-    setIsUploading(true);
-    try {
-      await onUploadPaymentProof(appointment.id, selectedProof);
-      setSelectedProof(null);
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Could not upload the payment screenshot.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   if (!appointment) {
     return (
@@ -1220,15 +1133,7 @@ function ConfirmationPage({
 
           <h1 className="text-4xl font-black text-slate-900">Thank you, {appointment.patientName}.</h1>
           <p className="mt-3 text-lg text-slate-600">
-            {appointment.status === 'Confirmed'
-              ? 'Dr. Sujatha confirmed your appointment.'
-              : appointment.paymentStatus === 'Proof approved'
-                ? 'The clinic approved your payment screenshot. Your appointment is awaiting doctor confirmation.'
-                : appointment.paymentStatus === 'Proof submitted'
-                  ? 'Your payment screenshot was submitted and is waiting for the clinic to review.'
-                  : appointment.paymentStatus === 'Rejected'
-                    ? 'The clinic could not approve that screenshot. Upload a clearer screenshot or contact the clinic.'
-                    : 'Your request is saved. Pay using Ashish Care’s verified payment details, then upload the screenshot for review.'}
+            Your appointment request is saved on this computer. Pay using the QR below, then send the screenshot to the clinic through WhatsApp. The clinic will confirm directly in WhatsApp; no payment or confirmation status is shown on this website.
           </p>
 
           <div className="mt-8 grid gap-4 md:grid-cols-2">
@@ -1257,9 +1162,7 @@ function ConfirmationPage({
               <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-cyan-700" /> {new Date(appointment.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
               <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-cyan-700" /> {appointment.time}</div>
               <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-cyan-700" /> {clinicAddress}</div>
-              <div className="flex items-center gap-2"><CalendarCheck2 className="h-4 w-4 text-cyan-700" /> Status: {appointment.status}</div>
               <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-cyan-700" /> Fee: ₹{appointment.amount}</div>
-              <div className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-cyan-700" /> Payment proof: {appointment.paymentStatus}</div>
             </div>
           </div>
 
@@ -1267,208 +1170,29 @@ function ConfirmationPage({
             <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
               <div className="h-56 w-56 overflow-hidden rounded-xl bg-black">
                 <img
-                  src="/images/ashish-care-phonepe-qr.jpeg"
-                  alt="PhonePe payment QR; verify the recipient name before paying"
+                  src="/images/clinic-payment-qr.jpeg"
+                  alt="Clinic payment QR code; verify the recipient and amount in your payment app"
                   className="h-full w-full object-cover"
                 />
               </div>
               <div>
-                <p className="font-bold">Pay ₹{appointment.amount} with PhonePe</p>
-                <p>The supplied QR shows recipient name “Phiniyas H”. Proceed only if Ashish Care confirms this is the correct recipient. Check the recipient and amount in PhonePe before authorizing.</p>
-                <p className="mt-2">The site does not verify bank transactions. The clinic must check its account before approving the screenshot.</p>
+                <p className="font-bold">Pay ₹{appointment.amount} using your payment app</p>
+                <p>Before authorizing, verify that the recipient and amount shown in your payment app are correct. Do not proceed if they do not match the clinic’s instructions.</p>
+                <p className="mt-2">After paying, open WhatsApp below, attach your payment screenshot in the chat, and press Send. The screenshot is not uploaded to this website.</p>
               </div>
             </div>
-            {(appointment.paymentStatus === 'Pending' || appointment.paymentStatus === 'Rejected') && appointment.status === 'Awaiting payment' && (
-              <div className="mt-4 space-y-3">
-                {appointment.paymentReviewNote && <p className="font-semibold">{appointment.paymentReviewNote}</p>}
-                <label className="block font-semibold" htmlFor="payment-proof">Upload payment screenshot (PNG, JPEG, or WebP; up to 5 MB)</label>
-                <input
-                  key={appointment.paymentProofUploadedAt ?? appointment.paymentStatus}
-                  id="payment-proof"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(event) => {
-                    setSelectedProof(event.target.files?.[0] ?? null);
-                    setUploadError(null);
-                  }}
-                  className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-4 file:py-2 file:font-semibold file:text-slate-700"
-                />
-                <button
-                  type="button"
-                  onClick={handleUploadPaymentProof}
-                  disabled={!selectedProof || isUploading}
-                  className="rounded-full bg-cyan-700 px-5 py-3 font-semibold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isUploading ? 'Uploading screenshot…' : 'Submit screenshot for review'}
-                </button>
-              </div>
-            )}
-            {appointment.paymentStatus === 'Proof submitted' && (
-              <p className="mt-3 font-semibold">Screenshot uploaded. Waiting for the clinic to review it.</p>
-            )}
           </div>
-          {uploadError && <p role="alert" className="mt-3 text-sm font-medium text-red-700">{uploadError}</p>}
 
           <div className="mt-8 flex flex-wrap gap-4">
             {whatsappUrl && (
               <a href={whatsappUrl} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-500 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-400">
-                Confirm by WhatsApp
+                Send request & screenshot on WhatsApp
               </a>
             )}
             <Link to="/doctors" className="rounded-full bg-cyan-600 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-500">
               View Dr. Sujatha
             </Link>
-            <Link to="/dashboard" className="rounded-full border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-              View dashboard
-            </Link>
           </div>
-        </div>
-      </div>
-    </main>
-  );
-}
-
-function DashboardPage({
-  appointments,
-  isLoading,
-  onConfirmAppointment,
-  onApprovePaymentProof,
-  onRejectPayment,
-}: {
-  appointments: Appointment[];
-  isLoading: boolean;
-  onConfirmAppointment: (id: string) => Promise<Appointment>;
-  onApprovePaymentProof: (id: string) => Promise<Appointment>;
-  onRejectPayment: (id: string) => Promise<Appointment>;
-}) {
-  const [processingId, setProcessingId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const reviewQueue = appointments.filter((item) =>
-    item.status === 'Awaiting payment verification' || item.status === 'Awaiting doctor confirmation');
-  const recentAppointments = appointments
-    .filter((item) => item.status !== 'Awaiting payment verification' && item.status !== 'Awaiting doctor confirmation')
-    .slice(0, 5);
-  const displayedAppointments = [...reviewQueue, ...recentAppointments];
-
-  const handleAction = async (id: string, action: 'approve-proof' | 'reject-proof' | 'confirm') => {
-    setActionError(null);
-    setProcessingId(id);
-    try {
-      if (action === 'approve-proof') {
-        await onApprovePaymentProof(id);
-      } else if (action === 'reject-proof') {
-        await onRejectPayment(id);
-      } else {
-        await onConfirmAppointment(id);
-      }
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Could not update this appointment.');
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-700">Local-only doctor dashboard</p>
-        <h1 className="mt-2 text-4xl font-black text-slate-900">Dr. Sujatha’s appointment requests</h1>
-        <p className="mt-3 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-          Local testing only; this dashboard has no login. A screenshot is not proof that funds settled—check the clinic’s bank/UPI account before approving. Never expose this server to the internet.
-        </p>
-      </div>
-
-      <div className="grid gap-5 md:grid-cols-3">
-        {[
-          { label: 'Saved requests', value: appointments.length.toString(), icon: <CalendarCheck2 className="h-5 w-5" /> },
-          { label: 'Needs doctor review', value: reviewQueue.length.toString(), icon: <Clock3 className="h-5 w-5" /> },
-          { label: 'In-person bookings', value: appointments.length.toString(), icon: <MapPin className="h-5 w-5" /> },
-        ].map((card) => (
-          <div key={card.label} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="rounded-2xl bg-cyan-50 p-2 text-cyan-700">{card.icon}</div>
-              <span className="text-xs uppercase tracking-[0.2em] text-slate-400">Local backend</span>
-            </div>
-            <p className="mt-5 text-3xl font-black text-slate-900">{card.value}</p>
-            <p className="mt-2 text-sm text-slate-500">{card.label}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-10 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-2xl font-black text-slate-900">Review queue and recent consultations</h2>
-          <Link to="/doctors" className="text-sm font-semibold text-cyan-700">Manage bookings</Link>
-        </div>
-
-        <div className="space-y-4">
-          {isLoading ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-500">Loading appointments…</div>
-          ) : appointments.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-slate-500">
-              No appointments yet. Book one to populate the dashboard.
-            </div>
-          ) : (
-            displayedAppointments.map((item) => (
-              <div key={item.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="font-bold text-slate-900">{item.patientName}</p>
-                  <p className="text-sm text-slate-500">{item.doctorName} • {item.consultationType}</p>
-                  <p className="mt-1 text-sm text-slate-600">₹{item.amount} · Payment proof: {item.paymentStatus}</p>
-                  {item.paymentProofMimeType && item.paymentProofUploadedAt && (
-                    <a
-                      href={`/api/appointments/${item.id}/payment-proof?v=${encodeURIComponent(item.paymentProofUploadedAt)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-block"
-                    >
-                      <img
-                        src={`/api/appointments/${item.id}/payment-proof?v=${encodeURIComponent(item.paymentProofUploadedAt)}`}
-                        alt={`Payment screenshot from ${item.patientName}`}
-                        className="max-h-56 max-w-full rounded-xl border border-slate-200 object-contain"
-                      />
-                    </a>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-                  <span className="rounded-full bg-white px-2.5 py-1.5">{new Date(item.date).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</span>
-                  <span className="rounded-full bg-white px-2.5 py-1.5">{item.time}</span>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-1.5 font-medium text-amber-700">{item.status}</span>
-                  {item.status === 'Awaiting payment verification' && item.paymentStatus === 'Proof submitted' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void handleAction(item.id, 'approve-proof')}
-                        disabled={processingId === item.id}
-                        className="rounded-full bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {processingId === item.id ? 'Updating…' : 'Approve payment proof'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleAction(item.id, 'reject-proof')}
-                        disabled={processingId === item.id}
-                        className="rounded-full border border-red-300 bg-white px-4 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
-                      >
-                        Reject screenshot
-                      </button>
-                    </>
-                  )}
-                  {item.status === 'Awaiting doctor confirmation' && item.paymentStatus === 'Proof approved' && (
-                    <button
-                      type="button"
-                      onClick={() => void handleAction(item.id, 'confirm')}
-                      disabled={processingId === item.id}
-                      className="rounded-full bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-                    >
-                      {processingId === item.id ? 'Confirming…' : 'Confirm appointment'}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-          {actionError && <p role="alert" className="text-sm font-medium text-red-700">{actionError}</p>}
         </div>
       </div>
     </main>
