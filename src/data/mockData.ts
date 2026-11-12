@@ -40,7 +40,7 @@ export const doctors: Doctor[] = [
     rating: null,
     reviews: null,
     verified: false,
-    image: '/images/dr-sujatha.png',
+    image: '/images/dr-sujatha.jpeg',
     availability: ['By appointment'],
     about:
       'Dr. Sujatha is an MBBS general physician with 4 years of experience at Namma Clinic, Government Hospital. At Ashish Care, patients can request an in-person visit for general health concerns and confirm appointment availability with the clinic.',

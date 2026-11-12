@@ -639,21 +639,14 @@ function BookingPage() {
   const selectedDoctor = doctors.find((doctor) => doctor.id === doctorId) ?? doctors[0];
   const selectedType = 'In-person consultation' as const;
   const [currentStep, setCurrentStep] = useState(0);
-  const [selectedDate, setSelectedDate] = useState(() => {
+  const minDate = useMemo(() => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-  });
+  }, []);
+  const [selectedDate, setSelectedDate] = useState(minDate);
   const [selectedTime, setSelectedTime] = useState('09:00 AM');
   const [consent, setConsent] = useState({ privacy: false, terms: false, emergency: false });
-  const preferredDates = useMemo(() => {
-    const today = new Date();
-    return [1, 2, 3].map((offset) => {
-      const date = new Date(today);
-      date.setDate(today.getDate() + offset);
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    });
-  }, []);
 
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(appointmentSchema),
@@ -697,7 +690,9 @@ function BookingPage() {
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-cyan-100 font-bold text-cyan-800">DS</div>
+                  <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-cyan-100 font-bold text-cyan-800">
+                    {doctor.image ? <img src={doctor.image} alt="" className="h-full w-full object-cover" /> : 'DS'}
+                  </div>
                   <div>
                     <p className="font-bold text-slate-900">{doctor.name}</p>
                     <p className="text-sm text-slate-500">{doctor.specialization}</p>
@@ -752,25 +747,27 @@ function BookingPage() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            {preferredDates.map((date) => (
-              <button
-                key={date}
-                type="button"
-                onClick={() => {
-                  setSelectedDate(date);
-                  nextStep();
-                }}
-                className={`rounded-2xl border p-4 text-left transition ${
-                  selectedDate === date ? 'border-cyan-500 bg-cyan-50' : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <p className="font-bold text-slate-900">{new Date(date).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' })}</p>
-                <p className="mt-1 text-sm text-slate-500">Preferred date — clinic confirmation required</p>
-              </button>
-            ))}
+          <div className="max-w-md">
+            <label htmlFor="consultation-date" className="mb-2 block text-sm font-medium text-slate-700">Choose a date</label>
+            <input
+              id="consultation-date"
+              type="date"
+              min={minDate}
+              value={selectedDate}
+              required
+              onChange={(event) => setSelectedDate(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:border-cyan-400"
+            />
           </div>
-          <p className="mt-4 text-sm text-slate-500">These are requested dates, not live clinic availability.</p>
+          <p className="mt-4 text-sm text-slate-500">Choose any date from tomorrow onward. This is a request, not live clinic availability; the clinic must confirm your appointment.</p>
+          <button
+            type="button"
+            onClick={nextStep}
+            disabled={!selectedDate || selectedDate < minDate}
+            className="mt-5 rounded-full bg-cyan-600 px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Continue
+          </button>
         </div>
       );
     }
