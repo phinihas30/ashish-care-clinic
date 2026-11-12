@@ -44,7 +44,7 @@ export const doctors: Doctor[] = [
     availability: ['By appointment'],
     about:
       'Dr. Sujatha is an MBBS general physician with 4 years of experience at Namma Clinic, Government Hospital. At Ashish Care, patients can request an in-person visit for general health concerns and confirm appointment availability with the clinic.',
-    registration: 'To be confirmed',
+    registration: '157424',
     location: 'Near TMC Garden, behind Old Degree College, Shivnagar Colony, Humnabad',
   },
 ];
@@ -58,7 +58,7 @@ export const faqs = [
   {
     question: 'Are Dr. Sujatha’s credentials listed?',
     answer:
-      'Dr. Sujatha is listed as MBBS (General Physician). Please contact the clinic for her medical registration details.',
+      'Dr. Sujatha is listed as MBBS (General Physician), registration number 157424.',
   },
   {
     question: 'How do I confirm an appointment?',

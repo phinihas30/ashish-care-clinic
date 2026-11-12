@@ -582,7 +582,7 @@ function DoctorProfilePage() {
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-                <p className="text-sm text-slate-500">Medical registration</p>
+                <p className="text-sm text-slate-500">Medical registration number</p>
                 <p className="mt-2 font-bold text-slate-900">{doctor.registration}</p>
               </div>
               <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">

@@ -39,7 +39,7 @@ To change the number, set `VITE_WHATSAPP_NUMBER` to the clinic's full internatio
 
 ## Payment and production limitations
 
-Payment and appointment confirmation happen outside the website through the clinic's payment app and WhatsApp. The QR recipient and amount must be verified by the clinic before use. Medical registration details should be confirmed with the clinic.
+Payment and appointment confirmation happen outside the website through the clinic's payment app and WhatsApp. The QR recipient and amount must be verified by the clinic before use. Verify the displayed medical registration number with the clinic or relevant medical council.
 
 ## Production build
 
