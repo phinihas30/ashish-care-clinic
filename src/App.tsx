@@ -1343,6 +1343,12 @@ function DashboardPage({
 }) {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const reviewQueue = appointments.filter((item) =>
+    item.status === 'Awaiting payment verification' || item.status === 'Awaiting doctor confirmation');
+  const recentAppointments = appointments
+    .filter((item) => item.status !== 'Awaiting payment verification' && item.status !== 'Awaiting doctor confirmation')
+    .slice(0, 5);
+  const displayedAppointments = [...reviewQueue, ...recentAppointments];
 
   const handleAction = async (id: string, action: 'approve-proof' | 'reject-proof' | 'confirm') => {
     setActionError(null);
@@ -1375,7 +1381,7 @@ function DashboardPage({
       <div className="grid gap-5 md:grid-cols-3">
         {[
           { label: 'Saved requests', value: appointments.length.toString(), icon: <CalendarCheck2 className="h-5 w-5" /> },
-          { label: 'Needs doctor review', value: appointments.filter((item) => item.status === 'Awaiting payment verification' || item.status === 'Awaiting doctor confirmation').length.toString(), icon: <Clock3 className="h-5 w-5" /> },
+          { label: 'Needs doctor review', value: reviewQueue.length.toString(), icon: <Clock3 className="h-5 w-5" /> },
           { label: 'In-person bookings', value: appointments.length.toString(), icon: <MapPin className="h-5 w-5" /> },
         ].map((card) => (
           <div key={card.label} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1391,7 +1397,7 @@ function DashboardPage({
 
       <div className="mt-10 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-2xl font-black text-slate-900">Recent consultations</h2>
+          <h2 className="text-2xl font-black text-slate-900">Review queue and recent consultations</h2>
           <Link to="/doctors" className="text-sm font-semibold text-cyan-700">Manage bookings</Link>
         </div>
 
@@ -1403,7 +1409,7 @@ function DashboardPage({
               No appointments yet. Book one to populate the dashboard.
             </div>
           ) : (
-            appointments.slice(0, 5).map((item) => (
+            displayedAppointments.map((item) => (
               <div key={item.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="font-bold text-slate-900">{item.patientName}</p>
